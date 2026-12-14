@@ -89,16 +89,34 @@ function logApiDiagnostic(
   }
 }
 
+async function fetchWithTimeout(
+  input: string,
+  init: RequestInit,
+  timeoutMs = DEFAULT_TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutHandle);
+  }
+}
+
 async function ensureCsrfToken(): Promise<string | null> {
   if (inMemoryCsrfToken) return inMemoryCsrfToken;
   if (csrfPromise) return csrfPromise;
 
   csrfPromise = (async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/auth/csrf`, {
-        method: 'GET',
-        credentials: 'include',
-      });
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/auth/csrf`,
+        {
+          method: 'GET',
+          credentials: 'include',
+        },
+        10000
+      );
       const headerToken = res.headers.get('x-csrf-token');
       if (headerToken) {
         inMemoryCsrfToken = headerToken;
@@ -136,17 +154,21 @@ export async function refreshAdminSession(): Promise<string | null> {
           ? localStorage.getItem('sniff_co_admin_refresh_token')
           : null;
 
-      const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(storedRefreshToken ? { 'x-refresh-token': storedRefreshToken } : {}),
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/auth/refresh`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(storedRefreshToken ? { 'x-refresh-token': storedRefreshToken } : {}),
+          },
+          body: JSON.stringify({
+            refreshToken: storedRefreshToken ?? undefined,
+          }),
         },
-        body: JSON.stringify({
-          refreshToken: storedRefreshToken ?? undefined,
-        }),
-      });
+        10000
+      );
 
       if (!res.ok) {
         throw new Error('Refresh rejected');
