@@ -1,0 +1,1 @@
+function l(e,r){if(e==null||isNaN(e))return(r==null?void 0:r.fallback)??"₹0";const a=(r==null?void 0:r.showDecimals)??!1,c=Math.round(Number(e));return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:a?2:0,maximumFractionDigits:a?2:0}).format(c)}export{l as f};
